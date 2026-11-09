@@ -450,6 +450,26 @@ dialog p{color:var(--muted);line-height:1.55;margin:6px 0}
 .wish.bought .wish-photo img{opacity:.6}
 .wish-photo span{position:absolute;right:8px;bottom:8px;background:#000a;color:#fff;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px}
 .ws-photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* sons */
+.snd-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.snd-vol{display:flex;align-items:center;gap:6px;margin-top:14px;font-size:14px}
+.snd-vol input{width:140px;accent-color:var(--accent)}
+.snd-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.snd-row:last-child{border-bottom:0}
+.snd-row .snd-l{flex:1;min-width:0;font-size:13px;font-weight:600}
+.snd-row .snd-l small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.snd-row select{max-width:46%;min-width:0}
+.snd-row .snd-n{flex:1;min-width:0;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snd-row .snd-n small{font-weight:400;color:var(--muted);margin-left:6px}
+.snd-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.snd-empty{font-size:13px;color:var(--muted);padding:6px 0}
+.se-rec{display:flex;align-items:center;gap:16px;margin:18px 0 6px}
+.se-recbtn{width:64px;height:64px;border-radius:50%;background:var(--danger);color:#fff;font-size:26px;display:grid;place-items:center;flex:none;box-shadow:0 6px 20px #d1436155}
+.se-recbtn.on{animation:se-pulse 1s infinite}
+.se-recbtn.on span{font-size:22px}
+@keyframes se-pulse{50%{box-shadow:0 0 0 12px #d1436122}}
+.se-wave{display:block;width:100%;height:64px;margin-top:8px;border-radius:10px;background:var(--surface-2)}
+.field input[type=range]{accent-color:var(--accent);padding:0}
 .ws-thumb{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
 .ws-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .ws-thumb button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:13px;line-height:1;padding:0}
@@ -682,6 +702,7 @@ dialog p{color:var(--muted);line-height:1.55;margin:6px 0}
       <button class="side-link" data-act="ics">📤 Exportar para Google Agenda (.ics)</button>
       <button class="side-link" data-act="gcal-import" id="gcalBtn" hidden>📥 Importar do Google Agenda</button>
       <button class="side-link" data-act="print">🖨️ Imprimir visão atual</button>
+      <button class="side-link" data-act="sounds">🔊 Sons</button>
       <button class="side-link" data-act="settings">⚙️ Configurações</button>
       <p class="status" id="status"></p>
       <p class="status"><a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
@@ -689,6 +710,7 @@ dialog p{color:var(--muted);line-height:1.55;margin:6px 0}
     </div>
     <input type="file" id="file" accept="application/json,.json" hidden>
     <input type="file" id="fpFile" accept="application/pdf,.pdf,image/*" hidden>
+    <input type="file" id="sndFile" accept="audio/*,.mp3,.m4a,.ogg,.opus,.wav,.aac,.webm" hidden>
   </aside>
   <div class="scrim" data-act="drawer-close"></div>
 
@@ -1218,6 +1240,58 @@ dialog p{color:var(--muted);line-height:1.55;margin:6px 0}
   </form>
 </dialog>
 
+<!-- Sons -->
+<dialog id="sndDlg">
+  <h2>🔊 Sons</h2>
+  <p class="small">Escolha o som de cada momento. Toque em ▶ para ouvir.</p>
+  <div class="snd-top">
+    <label class="check-line"><input type="checkbox" id="sndOn"> Sons ligados</label>
+    <label class="snd-vol">🔈<input type="range" id="sndVol" min="0" max="100" step="5" aria-label="Volume geral">🔊</label>
+  </div>
+  <h3>Quando tocar</h3>
+  <div id="sndMap"></div>
+  <h3>Meus sons</h3>
+  <p class="small">Grave a sua voz ou escolha um arquivo (MP3, áudio do WhatsApp…). Depois é só escolher o som em "Quando tocar".</p>
+  <div id="sndList"></div>
+  <div class="snd-add">
+    <button type="button" class="btn" data-act="snd-rec">🎙️ Gravar</button>
+    <button type="button" class="btn" data-act="snd-file">📁 Escolher arquivo</button>
+  </div>
+  <p class="small" id="sndUse"></p>
+  <div class="dlg-actions">
+    <button type="button" class="btn primary" data-close>Pronto</button>
+  </div>
+</dialog>
+
+<!-- Gravar / cortar um som -->
+<dialog id="seDlg" class="sm">
+  <form id="seForm">
+    <h2 id="seTitle">Novo som</h2>
+    <div id="seRec" class="se-rec">
+      <button type="button" class="se-recbtn" id="seRecBtn" data-nosfx aria-label="Gravar ou parar"><span>⏺</span></button>
+      <div><b id="seRecTxt">Toque para começar a gravar</b><div class="small muted" id="seRecTime">até 15 segundos</div></div>
+    </div>
+    <div id="seEdit" hidden>
+      <label class="field">Nome<input id="seName" maxlength="40" placeholder="Ex.: Tô de butuca" required></label>
+      <div class="field">Trecho que vai tocar <small class="muted" style="font-weight:400">(arraste para cortar o começo e o fim)</small></div>
+      <canvas id="seWave" class="se-wave" height="64"></canvas>
+      <div class="grid2">
+        <label class="field">Começa em <b id="seStartTxt"></b><input type="range" id="seStart" min="0" step="0.05"></label>
+        <label class="field">Termina em <b id="seEndTxt"></b><input type="range" id="seEnd" min="0" step="0.05"></label>
+      </div>
+      <label class="field">Volume deste som <b id="seVolTxt"></b><input type="range" id="seVol" min="10" max="200" step="10"></label>
+      <div class="snd-add"><button type="button" class="btn" id="sePlay" data-nosfx>▶ Ouvir</button><button type="button" class="btn ghost" id="seRedo" hidden>🎙️ Gravar de novo</button></div>
+      <p class="hint" id="seInfo"></p>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost danger" id="seDelete" hidden>Excluir</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" data-close>Cancelar</button>
+      <button class="btn primary" type="submit" id="seSave" hidden>Salvar</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Confirmações -->
 <dialog id="askDlg" class="sm">
   <h2 id="askT"></h2>
@@ -1319,13 +1393,62 @@ const ACT_TYPES = { run: ['🏃', 'Corrida'], walk: ['🚶', 'Caminhada'], bike:
 const FIT_MAX_EX = 30, FIT_MAX_WO = 10;
 const hasFit = d => d.fitness.weights.length || d.fitness.plans.length || d.fitness.logs.length || d.fitness.acts.length;
 
+/* ---------- sons (dados) ----------
+   map: momento → som ('' = nenhum, nome de um som do planner ou 'c:<id>' de um som gravado/enviado).
+   custom: sons da pessoa, guardados como data URL (com início/fim do trecho e volume próprio). */
+const SND_MOMENTS = [['open', 'Ao abrir o app', 'no primeiro toque depois de abrir'], ['click', 'Tocar num botão', ''], ['nav', 'Trocar de tela ou de aba', ''],
+  ['done', 'Concluir algo', 'tarefa, compromisso, treino, conta paga…'], ['save', 'Salvar', 'quando um formulário é salvo'], ['del', 'Excluir', '']];
+const SND_DEFAULT = { open: '', click: 'tic', nav: 'toque', done: 'plim', save: 'pop', del: 'lixo' };
+const SND_MAX = 12, SND_FILE_MAX = 560000, SND_TOTAL_MAX = 2800000, SND_REC_MAX = 15;   // ~400 KB por som, ~2 MB no total
+const blankSounds = () => ({ on: true, vol: 60, map: { ...SND_DEFAULT }, custom: [] });
+const isAudio = v => typeof v === 'string' && v.length <= SND_FILE_MAX && /^data:audio\/[\w.+-]+(;[\w.+-]+=[\w.+-]+)*;base64,[A-Za-z0-9+/=]+$/.test(v);
+const sndUsed = d => d.sounds.custom.reduce((t, c) => t + c.data.length, 0);
+/* ---------- sons do planner: gerados na hora pelo navegador (Web Audio), sem arquivos ---------- */
+let actx = null;
+function ac() {
+  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { actx = new C(); } catch (e) { return null; } }
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+function tone(c, out, { f, f2, t = 0, d = 0.15, type = 'sine', v = 0.5, a = 0.005 }) {
+  const o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + t;
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g).connect(out); o.start(t0); o.stop(t0 + d + 0.05);
+}
+function noise(c, out, { t = 0, d = 0.2, v = 0.4, f = 2000, f2, q = 1, type = 'bandpass' }) {
+  const n = Math.max(1, Math.floor(c.sampleRate * d)), b = c.createBuffer(1, n, c.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(), t0 = c.currentTime + t;
+  src.buffer = b; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0);
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  src.connect(fl).connect(g).connect(out); src.start(t0); src.stop(t0 + d + 0.05);
+}
+const SFX = {
+  tic: ['Tic', (c, o) => tone(c, o, { f: 1800, d: 0.035, type: 'triangle', v: 0.35 })],
+  toque: ['Toque suave', (c, o) => tone(c, o, { f: 520, f2: 430, d: 0.08, v: 0.5 })],
+  pop: ['Pop', (c, o) => tone(c, o, { f: 300, f2: 900, d: 0.09, v: 0.6 })],
+  bolha: ['Bolha', (c, o) => { tone(c, o, { f: 600, f2: 1400, d: 0.12, v: 0.4 }); tone(c, o, { f: 900, f2: 1800, t: 0.06, d: 0.1, v: 0.25 }); }],
+  plim: ['Plim', (c, o) => { tone(c, o, { f: 1319, d: 0.5, v: 0.32 }); tone(c, o, { f: 1976, t: 0.08, d: 0.6, v: 0.28 }); }],
+  moeda: ['Moeda', (c, o) => { tone(c, o, { f: 988, d: 0.08, type: 'square', v: 0.13 }); tone(c, o, { f: 1319, t: 0.08, d: 0.4, type: 'square', v: 0.13 }); }],
+  sino: ['Sino', (c, o) => { tone(c, o, { f: 880, d: 1.3, v: 0.3 }); tone(c, o, { f: 1760, d: 0.8, v: 0.12 }); tone(c, o, { f: 2640, d: 0.5, v: 0.06 }); }],
+  sucesso: ['Sucesso', (c, o) => [523, 659, 784, 1047].forEach((f, i) => tone(c, o, { f, t: i * 0.08, d: i === 3 ? 0.5 : 0.22, type: 'triangle', v: 0.3 }))],
+  fanfarra: ['Fanfarra', (c, o) => [[523, 0, 0.12], [523, 0.13, 0.12], [523, 0.26, 0.12], [698, 0.39, 0.6]].forEach(([f, t, d]) => { tone(c, o, { f, t, d, type: 'square', v: 0.1 }); tone(c, o, { f: f * 2, t, d, type: 'triangle', v: 0.12 }); })],
+  beep: ['Bip', (c, o) => tone(c, o, { f: 880, d: 0.12, type: 'square', v: 0.12 })],
+  tum: ['Tum', (c, o) => { tone(c, o, { f: 150, f2: 50, d: 0.28, v: 0.8 }); noise(c, o, { d: 0.05, v: 0.2, f: 3000, type: 'highpass' }); }],
+  swoosh: ['Vush', (c, o) => noise(c, o, { d: 0.28, v: 0.35, f: 400, f2: 3500, q: 1.2 })],
+  lixo: ['Lixeira', (c, o) => { noise(c, o, { d: 0.3, v: 0.45, f: 1600, f2: 300, q: 0.7 }); tone(c, o, { f: 180, f2: 80, t: 0.05, d: 0.2, v: 0.3 }); }]
+};
+
 function blank() {
   return {
     version: 6,
     settings: { name: '', theme: 'auto', weekStart: 0, dayStart: 6, dayEnd: 23, onboarded: false },
     categories: DEFAULT_CATS.map(c => ({ ...c, hidden: false })),
     events: [], tasks: [], goals: [], notes: {}, trips: [],
-    finance: blankFinance(), debts: [], wishes: [], fitness: blankFitness(), football: { team: null, games: [] },
+    finance: blankFinance(), debts: [], wishes: [], fitness: blankFitness(), football: { team: null, games: [] }, sounds: blankSounds(),
     updatedAt: 0
   };
 }
@@ -1531,6 +1654,22 @@ function sanitize(raw) {
     notes: str(g.notes, 1000), rating: int(g.rating, 0, 5, 0), cost: isMoney(g.cost) ? g.cost : 0, entry: catId(g.entry),
     espn: typeof g.espn === 'string' && /^\d{1,15}$/.test(g.espn) ? g.espn : '', photos: arr(g.photos, WISH_MAX_PHOTOS).filter(isPhoto)
   })).filter(Boolean);
+  const sd = raw.sounds && typeof raw.sounds === 'object' ? raw.sounds : null;
+  if (sd) {
+    const sec = (v, def) => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 600 ? Math.round(v * 100) / 100 : def;
+    let total = 0;
+    out.sounds.custom = arr(sd.custom, SND_MAX).filter(c => c && isAudio(c.data) && (total += c.data.length) <= SND_TOTAL_MAX).map(c => {
+      const start = sec(c.start, 0), end = sec(c.end, 0);
+      return { id: uid(c.id), name: str(c.name, 40) || 'Meu som', data: c.data, start, end: end > start ? end : 0, dur: sec(c.dur, 0), vol: int(c.vol, 10, 200, 100) };
+    });
+    out.sounds.on = sd.on !== false;
+    out.sounds.vol = int(sd.vol, 0, 100, 60);
+    const m = sd.map && typeof sd.map === 'object' ? sd.map : {};
+    SND_MOMENTS.forEach(([k]) => {
+      const v = m[k];
+      out.sounds.map[k] = v === '' || (typeof v === 'string' && SFX[v]) || (typeof v === 'string' && v.startsWith('c:') && out.sounds.custom.some(c => 'c:' + c.id === v)) ? v : SND_DEFAULT[k];
+    });
+  }
   return out;
 }
 
@@ -4546,6 +4685,8 @@ function openSettings() {
     </div>
     <h3>Categorias</h3><div id="catRows">${db.categories.map(catRow).join('')}</div>
     <button type="button" class="btn sm" data-act="add-cat">+ Nova categoria</button>
+    <h3>Sons</h3><p class="small">Escolha o som de cada clique, grave a sua voz ou use um MP3.</p>
+    <button type="button" class="btn sm" data-act="sounds">🔊 Personalizar sons</button>
     <h3>Apagar dados</h3><p class="small">Remove tudo deste navegador. Faça um backup antes, se quiser guardar.</p>
     <button type="button" class="btn danger" data-act="reset">Apagar todos os dados</button>`;
   $('#sTheme').value = s.theme; $('#sWeek').value = s.weekStart;
@@ -4565,6 +4706,276 @@ $('#setForm').addEventListener('submit', e => {
   $('#setDlg').close();
   save();
   notify('Configurações salvas.');
+});
+
+/* ---------- sons: tocar ---------- */
+const sndBufs = new Map();   // id do som → { data, p: Promise<AudioBuffer> } (já decodificado, para tocar sem atraso)
+let sndCur = null;           // som próprio tocando agora: um novo interrompe o anterior
+const round2 = v => Math.round(v * 100) / 100;
+const fmtSec = s => s > 0 ? round2(s).toFixed(1).replace('.', ',') + ' s' : '0 s';
+const sndLen = c => Math.max(0, (c.end || c.dur) - c.start);
+async function decodeData(data) {
+  const c = ac(); if (!c) throw Error('sem áudio');
+  const ab = await (await fetch(data)).arrayBuffer();
+  return new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
+}
+function sndBuffer(c) {
+  let e = sndBufs.get(c.id);
+  if (!e || e.data !== c.data) { e = { data: c.data, p: decodeData(c.data) }; sndBufs.set(c.id, e); }
+  return e.p;
+}
+function playBuf(buf, start, end, vol) {
+  const c = ac(); if (!c) return;
+  try { sndCur?.stop(); } catch (e) { /* já tinha terminado */ }
+  const src = c.createBufferSource(), g = c.createGain();
+  src.buffer = buf; g.gain.value = vol; src.connect(g).connect(c.destination);
+  const s0 = Math.min(start || 0, buf.duration), e0 = end > s0 ? Math.min(end, buf.duration) : buf.duration;
+  src.start(0, s0, Math.max(0.01, e0 - s0));
+  sndCur = src; src.onended = () => { if (sndCur === src) sndCur = null; };
+}
+// k = nome de um som do planner ou 'c:<id>'. force = tocar mesmo com os sons desligados (botões ▶)
+function playSound(k, force) {
+  const S = db.sounds;
+  if (!k || (!force && !S.on)) return;
+  const c = ac(); if (!c) return;
+  const vol = (S.vol || (force ? 60 : 0)) / 100;
+  if (!vol) return;
+  if (SFX[k]) { const out = c.createGain(); out.gain.value = vol; out.connect(c.destination); try { SFX[k][1](c, out); } catch (e) { /* navegador sem suporte */ } return; }
+  const cs = k.startsWith('c:') && S.custom.find(x => x.id === k.slice(2));
+  if (cs) sndBuffer(cs).then(buf => playBuf(buf, cs.start, cs.end, vol * cs.vol / 100)).catch(() => {});
+}
+const sfx = m => playSound(db.sounds.map[m]);
+
+// Qual momento cada clique representa. Roda na fase de captura, antes das ações do app.
+let sndFirst = true, sndSubmit = null;
+const SND_NAV = new Set(['view', 'prev', 'next', 'today', 'mini-prev', 'mini-next', 'mini-pick', 'go-day', 'filter', 'fb-tab', 'fb-comp', 'fb-filter', 'debt-tab', 'fin-filter', 'fin-acc', 'fit-range', 'drawer', 'drawer-close', 'more']);
+document.addEventListener('click', e => {
+  if (!e.isTrusted) return;
+  if (e.target.closest('[data-close]')) sndSubmit = null;
+  if (sndFirst) { sndFirst = false; ac(); if (db.sounds.on && db.sounds.map.open) return sfx('open'); }   // o navegador só deixa tocar som depois de um toque
+  const el = e.target.closest('button, a[href], summary, input[type=checkbox], input[type=radio], [data-act]');
+  if (!el || el.disabled || el.closest('[data-nosfx]')) return;
+  if (el.matches('input[type=checkbox]')) return sfx(el.checked && (el.dataset.act || el.classList.contains('check')) ? 'done' : 'click');
+  if (el.type === 'submit' && el.form) return;   // o som de "salvar" toca quando o formulário fecha
+  const act = el.dataset.act || '';
+  if (el.matches('.danger-solid')) return sfx('del');
+  if (el.matches('.danger') || /(^|-)(del|remove)(-|$)/.test(act)) {
+    // se aparecer a pergunta "Excluir?", o som fica para quando confirmar
+    setTimeout(() => { if (!$('#askDlg').open) sfx('del'); }, 80);
+    return;
+  }
+  sfx(SND_NAV.has(act) || (act === 'month-cell' && !ui.planning) ? 'nav' : 'click');
+}, true);
+document.addEventListener('submit', e => {
+  const d = e.target.closest('dialog');
+  if (d) sndSubmit = { d, t: Date.now() };
+  else if (e.target.matches('[data-form="quick-task"]') && String(new FormData(e.target).get('title') || '').trim()) sfx('save');
+}, true);
+document.addEventListener('close', e => {   // um formulário enviado que fechou = salvou
+  if (sndSubmit && sndSubmit.d === e.target && Date.now() - sndSubmit.t < 5000) { sndSubmit = null; sfx('save'); }
+}, true);
+
+/* ---------- sons: tela de personalização ---------- */
+function openSounds() { renderSounds(); $('#sndDlg').showModal(); }
+function sndOptions(sel) {
+  const S = db.sounds, opt = (v, n) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${n}</option>`;
+  return opt('', '— Nenhum —') + `<optgroup label="Sons do planner">${Object.entries(SFX).map(([k, [n]]) => opt(k, n)).join('')}</optgroup>`
+    + (S.custom.length ? `<optgroup label="Meus sons">${S.custom.map(c => opt('c:' + c.id, '🎙️ ' + esc(c.name))).join('')}</optgroup>` : '');
+}
+function renderSounds() {
+  const S = db.sounds;
+  $('#sndOn').checked = S.on; $('#sndVol').value = S.vol;
+  $('#sndMap').innerHTML = SND_MOMENTS.map(([k, label, sub]) => `<div class="snd-row" data-k="${k}"><div class="snd-l">${label}${sub ? `<small>${sub}</small>` : ''}</div>
+    <select aria-label="Som para: ${label}">${sndOptions(S.map[k])}</select><button type="button" class="icon-btn sm" data-act="snd-test" data-nosfx aria-label="Ouvir">▶</button></div>`).join('');
+  $('#sndList').innerHTML = S.custom.length ? S.custom.map(c => `<div class="snd-row"><button type="button" class="icon-btn sm" data-act="snd-play" data-id="${c.id}" data-nosfx aria-label="Ouvir ${esc(c.name)}">▶</button>
+    <div class="snd-n">${esc(c.name)}<small>${fmtSec(sndLen(c))}</small></div>
+    <button type="button" class="btn sm" data-act="snd-edit" data-id="${c.id}">✏️ Editar</button><button type="button" class="icon-btn sm" data-act="snd-del" data-id="${c.id}" aria-label="Excluir ${esc(c.name)}">🗑️</button></div>`).join('')
+    : '<div class="snd-empty">Nenhum som ainda.</div>';
+  $('#sndUse').textContent = `Espaço usado: ${(sndUsed(db) / SND_TOTAL_MAX * 2).toFixed(1).replace('.', ',')} de 2 MB · ${S.custom.length} de ${SND_MAX} sons`;
+}
+$('#sndOn').addEventListener('change', e => { db.sounds.on = e.target.checked; persist(); if (db.sounds.on) sfx('click'); });
+$('#sndVol').addEventListener('change', e => { db.sounds.vol = +e.target.value; persist(); playSound(db.sounds.map.click || 'tic', true); });
+$('#sndMap').addEventListener('change', e => {
+  const r = e.target.closest('.snd-row'); if (!r) return;
+  db.sounds.map[r.dataset.k] = e.target.value; persist(); playSound(e.target.value, true);
+});
+async function delSound(id) {
+  const c = db.sounds.custom.find(x => x.id === id); if (!c) return;
+  const used = SND_MOMENTS.filter(([k]) => db.sounds.map[k] === 'c:' + id).map(([, l]) => l.toLowerCase());
+  if (!await ask('Excluir som?', `"${c.name}" será apagado${used.length ? ` e deixa de tocar em: ${used.join(', ')}` : ''}.`, [{ label: 'Excluir', value: true, danger: true }])) return;
+  db.sounds.custom = db.sounds.custom.filter(x => x !== c);
+  SND_MOMENTS.forEach(([k]) => { if (db.sounds.map[k] === 'c:' + id) db.sounds.map[k] = ''; });
+  sndBufs.delete(id); persist(); renderSounds();
+}
+
+/* ---------- sons: gravar, escolher arquivo e cortar o trecho ---------- */
+let se = null;   // som aberto no editor: { id, data, buf, dur, rec, stream, timer, t0, keep }
+const recMime = () => window.MediaRecorder ? ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported?.(t)) || '' : '';
+const blobUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+function seMode(rec) {
+  $('#seRec').hidden = !rec; $('#seEdit').hidden = rec; $('#seSave').hidden = rec;
+  if (rec) { $('#seRecBtn').classList.remove('on'); $('#seRecBtn span').textContent = '⏺'; $('#seRecTxt').textContent = 'Toque para começar a gravar'; $('#seRecTime').textContent = `até ${SND_REC_MAX} segundos`; }
+}
+function openSndEdit(id, mode, file) {
+  const c = id && db.sounds.custom.find(x => x.id === id);
+  if (!c && db.sounds.custom.length >= SND_MAX) return notify(`Você já tem ${SND_MAX} sons. Exclua um para adicionar outro.`);
+  if (!ac()) return notify('Este navegador não consegue tocar sons.');
+  stopRec(false);
+  se = { id: c ? c.id : null };
+  $('#seTitle').textContent = c ? '✏️ Editar som' : mode === 'rec' ? '🎙️ Gravar som' : '📁 Novo som';
+  $('#seDelete').hidden = !c; $('#seRedo').hidden = mode !== 'rec';
+  $('#seSave').disabled = false; $('#seSave').textContent = 'Salvar';
+  $('#seName').value = '';
+  seMode(mode === 'rec');
+  if (mode !== 'rec') { $('#seEdit').hidden = true; $('#seSave').hidden = true; }   // aparecem quando o áudio terminar de abrir
+  $('#seDlg').showModal();
+  if (c) loadSe(c.data, { name: c.name, start: c.start, end: c.end, vol: c.vol });
+  else if (file) loadFile(file);
+}
+async function loadSe(data, o = {}) {
+  const cur = se;
+  let buf;
+  try { buf = await decodeData(data); }
+  catch (e) { if (se === cur) { notify('Não consegui abrir esse áudio. Tente outro arquivo (MP3, M4A, OGG ou WAV).'); $('#seDlg').close(); } return; }
+  if (!se || se !== cur) return;
+  Object.assign(se, { data, buf, dur: buf.duration });
+  const [s, e] = o.start == null ? autoTrim(buf) : [o.start, o.end || buf.duration];
+  $('#seName').value = o.name || '';
+  $('#seStart').max = $('#seEnd').max = round2(buf.duration);
+  $('#seStart').value = s; $('#seEnd').value = e; $('#seVol').value = o.vol || 100;
+  seMode(false); syncSe();
+  if (!o.name) $('#seName').focus();
+}
+// corta o silêncio do começo e do fim (comum ao gravar)
+function autoTrim(buf) {
+  const ch = buf.getChannelData(0), n = ch.length, th = 0.02, r = buf.sampleRate;
+  let a = 0, b = n - 1;
+  while (a < n && Math.abs(ch[a]) < th) a++;
+  while (b > a && Math.abs(ch[b]) < th) b--;
+  if (b - a < r * 0.1) return [0, round2(buf.duration)];
+  return [round2(Math.max(0, a / r - 0.05)), round2(Math.min(buf.duration, b / r + 0.1))];
+}
+function syncSe(changed) {
+  if (!se?.buf) return;
+  let s = +$('#seStart').value, e = +$('#seEnd').value;
+  if (e - s < 0.1) {
+    if (changed === 'seEnd') $('#seStart').value = Math.max(0, e - 0.1); else $('#seEnd').value = Math.min(se.dur, s + 0.1);
+    s = +$('#seStart').value; e = +$('#seEnd').value;
+  }
+  $('#seStartTxt').textContent = fmtSec(s); $('#seEndTxt').textContent = fmtSec(e); $('#seVolTxt').textContent = $('#seVol').value + '%';
+  drawWave(s, e);
+  $('#seInfo').textContent = se.data.length > SND_FILE_MAX
+    ? `Arquivo grande: ao salvar, só o trecho escolhido é guardado (até 20 s). Trecho: ${fmtSec(e - s)}.`
+    : `Vai tocar ${fmtSec(e - s)}${e - s > 4 ? ' — para cliques, sons curtos ficam melhores' : ''}.`;
+}
+function drawWave(s, e) {
+  const cv = $('#seWave'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 300, h = 64;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const css = getComputedStyle(document.body), on = css.getPropertyValue('--accent').trim() || '#5468eb', off = css.getPropertyValue('--muted').trim() || '#999';
+  const ch = se.buf.getChannelData(0), step = Math.max(1, Math.floor(ch.length / w)), hop = Math.max(1, Math.floor(step / 60));
+  for (let i = 0; i < w; i++) {
+    let m = 0;
+    for (let j = i * step, end = Math.min(ch.length, j + step); j < end; j += hop) m = Math.max(m, Math.abs(ch[j]));
+    const t = i / w * se.dur, bh = Math.max(1.5, Math.min(1, m * 1.4) * (h - 10)), inside = t >= s && t <= e;
+    x.fillStyle = inside ? on : off; x.globalAlpha = inside ? 1 : 0.35;
+    x.fillRect(i, (h - bh) / 2, 1, bh);
+  }
+}
+// tocar na onda: move a ponta (começo ou fim) mais próxima
+$('#seWave').addEventListener('click', e => {
+  if (!se?.buf) return;
+  const t = round2(e.offsetX / e.currentTarget.clientWidth * se.dur), s = +$('#seStart').value, en = +$('#seEnd').value;
+  const k = Math.abs(t - s) <= Math.abs(t - en) ? 'seStart' : 'seEnd';
+  $('#' + k).value = t; syncSe(k);
+});
+$('#seForm').addEventListener('input', e => { if (['seStart', 'seEnd', 'seVol'].includes(e.target.id)) syncSe(e.target.id); });
+$('#sePlay').addEventListener('click', () => { if (se?.buf) playBuf(se.buf, +$('#seStart').value, +$('#seEnd').value, (db.sounds.vol || 60) / 100 * +$('#seVol').value / 100); });
+$('#seRedo').addEventListener('click', () => { try { sndCur?.stop(); } catch (e) { /* ok */ } seMode(true); });
+$('#seRecBtn').addEventListener('click', () => se?.rec ? stopRec(true) : startRec());
+$('#seDelete').addEventListener('click', () => { const id = se?.id; $('#seDlg').close(); if (id) delSound(id); });
+$('#seDlg').addEventListener('close', () => { stopRec(false); try { sndCur?.stop(); } catch (e) { /* ok */ } se = null; });
+async function startRec() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return notify('Este navegador não consegue gravar. Use "Escolher arquivo".');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { return notify(e.name === 'NotAllowedError' ? 'O microfone está bloqueado. Libere o microfone para este site nas permissões do navegador e tente de novo.' : 'Não encontrei um microfone neste aparelho.'); }
+  if (!se || !$('#seDlg').open) { stream.getTracks().forEach(t => t.stop()); return; }
+  const mime = recMime(), rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : undefined), chunks = [], cur = se;
+  rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
+  rec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    if (se !== cur || !cur.keep) return;
+    const blob = new Blob(chunks, { type: (rec.mimeType || mime || 'audio/webm').split(';')[0] });
+    if (!blob.size) { notify('A gravação ficou vazia. Tente de novo.'); return seMode(true); }
+    loadSe(await blobUrl(blob), { name: $('#seName').value.trim() });
+  };
+  Object.assign(se, { rec, stream, t0: Date.now(), keep: false });
+  rec.start();
+  $('#seRecBtn').classList.add('on'); $('#seRecBtn span').textContent = '⏹'; $('#seRecTxt').textContent = 'Gravando… toque para parar';
+  se.timer = setInterval(() => {
+    const t = (Date.now() - cur.t0) / 1000;
+    $('#seRecTime').textContent = `0:${pad(Math.min(SND_REC_MAX, Math.floor(t)))} de 0:${SND_REC_MAX}`;
+    if (t >= SND_REC_MAX) stopRec(true);
+  }, 200);
+}
+function stopRec(keep) {
+  if (!se?.rec) return;
+  se.keep = keep; clearInterval(se.timer);
+  const r = se.rec; se.rec = null;
+  try { if (r.state !== 'inactive') r.stop(); } catch (e) { /* já parou */ }
+  se.stream?.getTracks().forEach(t => t.stop());
+  $('#seRecBtn').classList.remove('on'); $('#seRecBtn span').textContent = '⏺';
+  if (keep) { $('#seRecTxt').textContent = '⏳ Preparando…'; $('#seRecTime').textContent = ''; }
+}
+$('#sndFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openSndEdit(null, 'file', f); });
+async function loadFile(f) {
+  if (f.size > 15e6) { notify('Arquivo muito grande (o máximo é 15 MB).'); return $('#seDlg').close(); }
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  const type = /^audio\/[\w.+-]+$/.test(f.type) ? f.type : ({ mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm', flac: 'audio/flac', amr: 'audio/amr' }[ext] || 'audio/mpeg');
+  const name = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 40);
+  loadSe(await blobUrl(new Blob([f], { type })), { name });
+}
+// arquivo grande: grava de novo só o trecho escolhido, em formato compacto (leva o tempo do trecho)
+async function compressClip(buf, s, e) {
+  const c = ac(), mime = recMime();
+  if (!c || !window.MediaRecorder || !c.createMediaStreamDestination) throw Error('sem suporte');
+  const dest = c.createMediaStreamDestination(), src = c.createBufferSource();
+  src.buffer = buf; src.connect(dest);
+  const rec = new MediaRecorder(dest.stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : undefined), chunks = [];
+  rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
+  const stopped = new Promise(r => { rec.onstop = r; });
+  rec.start(); src.start(0, s, e - s);
+  await new Promise(r => { src.onended = r; });
+  await new Promise(r => setTimeout(r, 120));
+  rec.stop(); await stopped;
+  return blobUrl(new Blob(chunks, { type: (rec.mimeType || mime || 'audio/webm').split(';')[0] }));
+}
+$('#seForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!se?.buf) return;
+  const cur = se, old = cur.id && db.sounds.custom.find(x => x.id === cur.id);
+  let start = +$('#seStart').value, end = +$('#seEnd').value, data = cur.data, dur = cur.dur;
+  const name = $('#seName').value.trim().slice(0, 40) || 'Meu som', vol = +$('#seVol').value;
+  if (end >= dur - 0.02) end = 0;   // 0 = até o fim
+  if (data.length > SND_FILE_MAX) {
+    const len = (end || dur) - start;
+    if (len > 20) return notify('Escolha um trecho de até 20 segundos.');
+    const btn = $('#seSave'); btn.disabled = true; btn.textContent = '⏳ Compactando…';
+    try { data = await compressClip(cur.buf, start, end || dur); } catch (err) { data = ''; }
+    if (se !== cur) return;
+    btn.disabled = false; btn.textContent = 'Salvar';
+    if (!isAudio(data)) return notify('Não consegui deixar esse áudio pequeno o bastante. Escolha um trecho menor.');
+    start = 0; end = 0; dur = len;
+  }
+  const others = db.sounds.custom.filter(x => x !== old).reduce((t, c) => t + c.data.length, 0);
+  if (others + data.length > SND_TOTAL_MAX) return notify('Acabou o espaço para sons (2 MB). Exclua algum som ou escolha um trecho menor.');
+  const item = { id: old ? old.id : newId(), name, data, start: round2(start), end: round2(end), dur: round2(dur), vol };
+  if (old) Object.assign(old, item); else db.sounds.custom.push(item);
+  persist();
+  $('#seDlg').close();
+  renderSounds();
+  notify(old ? 'Som atualizado.' : 'Som adicionado! Agora escolha em "Quando tocar" onde ele vai tocar.');
 });
 
 /* ---------- boas-vindas e exemplo ---------- */
@@ -4781,6 +5192,13 @@ document.addEventListener('click', async e => {
     case 'gcal-import': closeDrawer(); openGcalImport(); break;
     case 'print': closeDrawer(); setTimeout(() => window.print(), 50); break;
     case 'settings': closeDrawer(); openSettings(); break;
+    case 'sounds': closeDrawer(); openSounds(); break;
+    case 'snd-test': { const v = el.closest('.snd-row')?.querySelector('select')?.value; if (v) playSound(v, true); break; }
+    case 'snd-play': playSound('c:' + id, true); break;
+    case 'snd-edit': openSndEdit(id); break;
+    case 'snd-del': delSound(id); break;
+    case 'snd-rec': openSndEdit(null, 'rec'); break;
+    case 'snd-file': $('#sndFile').click(); break;
     case 'add-cat': $('#catRows').insertAdjacentHTML('beforeend', catRow({ id: newId(), name: '', color: '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0') })); $('#catRows .cat-row:last-child input[type=text]').focus(); break;
     case 'del-cat': el.closest('.cat-row').remove(); break;
     case 'reset':
@@ -5217,7 +5635,7 @@ function mergeList(b, l, r, preferLocal) {
   return out;
 }
 const MERGE_LISTS = [['categories'], ['events'], ['tasks'], ['goals'], ['trips'], ['debts'], ['wishes'],['finance', 'banks'], ['finance', 'accounts'], ['finance', 'cats'], ['finance', 'entries'],
-  ['fitness', 'weights'], ['fitness', 'plans'], ['fitness', 'logs'], ['fitness', 'acts'], ['football', 'games']];
+  ['fitness', 'weights'], ['fitness', 'plans'], ['fitness', 'logs'], ['fitness', 'acts'], ['football', 'games'], ['sounds', 'custom']];
 function mergeDb(base, local, remote) {
   const preferLocal = (local.updatedAt || 0) >= (remote.updatedAt || 0);
   const at = (o, p) => p.reduce((x, k) => x?.[k], o) || [];

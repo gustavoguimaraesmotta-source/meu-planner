@@ -94,6 +94,12 @@ Sem cadastro, sem servidor, sem instalação. Cada pessoa que abre o planner tem
 ### 📓 Como foi o dia
 - Anotações livres por dia (situações, ideias, lembretes) e registro de humor.
 
+### 🔊 Sons
+- Efeitos sonoros ao tocar nos botões, trocar de tela, concluir algo (tarefa, compromisso, treino, conta paga…), salvar e excluir — e, se quiser, um som **ao abrir o app**.
+- Escolha o som de cada momento entre os sons do planner (tic, plim, moeda, sino, fanfarra, lixeira…) ou nenhum; volume geral e botão para desligar tudo.
+- **Meus sons**: **grave a sua voz** (até 15 segundos) ou escolha um arquivo (MP3, áudio do WhatsApp…). Corte o começo e o fim do trecho olhando a onda do áudio, ajuste o volume de cada som e use em qualquer momento. O silêncio do começo e do fim é cortado sozinho; arquivos grandes são compactados guardando só o trecho escolhido.
+- Os sons ficam junto com os seus dados (e sincronizam entre o celular e o PC).
+
 ### 🎨 Personalização
 - Categorias editáveis (nome e cor) — mostre ou oculte cada uma com um clique.
 - Tema claro, escuro ou automático.
