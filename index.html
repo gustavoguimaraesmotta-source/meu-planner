@@ -520,6 +520,7 @@ dialog p{color:var(--muted);line-height:1.55;margin:6px 0}
 .fb-season{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-2px 0 12px;font-size:13px;font-weight:600}
 .fb-season label{display:flex;align-items:center;gap:8px}
 .fb-season .link{font-size:12.5px}
+.fb-later{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13.5px}
 .fb-intro{margin:-4px 0 12px}
 .fb-tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:14px;margin-bottom:14px}
 .fb-tables>.card{margin:0}
@@ -3093,12 +3094,19 @@ const fbNextPath = id => `site/v2/sports/soccer/all/teams/${id}/schedule?fixture
 const fbTablePath = (lg, y = 0) => `v2/sports/soccer/${lg}/standings${y ? '?season=' + y : ''}`;
 const FB_FIRST_SEASON = 2007;   // antes disso a ESPN quase não tem jogos dos times brasileiros
 const FB_OLD_TTL = 30 * 86400e3;   // temporada que já acabou não muda: busca de novo só depois de um mês
-const fbCurSeason = () => fbCache[fbPastPath(db.football.team?.id)]?.d?.season || +todayKey().slice(0, 4);
-// 0 = temporada atual; senão, o ano escolhido (se for o atual, trata como atual)
-const fbSel = () => ui.fbSeason && ui.fbSeason < fbCurSeason() ? ui.fbSeason : 0;
-// ligas europeias: a temporada vai de um ano ao outro (2025/26)
-const fbSeasonLabel = y => /^(eng|esp|ita|ger|fra|por)\./.test(db.football.team?.league || '') ? `${y}/${String(y + 1).slice(2)}` : String(y);
-const fbSchedulePaths = (id, y = 0) => y ? [fbPastPath(id, y)] : [fbPastPath(id), fbNextPath(id)];
+// ligas europeias: a temporada vai de um ano ao outro (2025/26), de julho a junho; as outras seguem o ano
+const fbEuro = () => /^(eng|esp|ita|ger|fra|por)\./.test(db.football.team?.league || '');
+const fbSeasonOfKey = k => fbEuro() && +k.slice(5, 7) < 7 ? +k.slice(0, 4) - 1 : +k.slice(0, 4);
+// A temporada atual vem do calendário (vira em 1º de janeiro; na Europa, em julho). Não dá para usar a da ESPN:
+// logo que o campeonato acaba, ela passa a devolver os resultados da temporada seguinte (vazios) e os jogos já marcados dela.
+const fbCurSeason = () => fbSeasonOfKey(todayKey());
+const fbInSeason = (g, y) => fbSeasonOfKey(gDate(g)) === y;
+// jogos já marcados da próxima temporada (ex.: o estadual de janeiro, anunciado em dezembro)
+const fbNextGames = () => { const t = db.football.team, y = fbCurSeason() + 1; return t ? (fbCache[fbNextPath(t.id)]?.d?.games || []).filter(g => fbInSeason(g, y)) : []; };
+// 0 = temporada atual; senão, o ano escolhido: uma anterior ou a próxima, se ela já tiver jogos marcados
+const fbSel = () => { const s = ui.fbSeason, cur = fbCurSeason(); return s && (s < cur || s === cur + 1 && fbNextGames().length) ? s : 0; };
+const fbSeasonLabel = y => fbEuro() ? `${y}/${String(y + 1).slice(2)}` : String(y);
+const fbSchedulePaths = (id, y = 0) => !y ? [fbPastPath(id, fbCurSeason()), fbNextPath(id)] : y > fbCurSeason() ? [fbNextPath(id)] : [fbPastPath(id, y)];
 
 // formato enxuto dos jogos e tabelas (é o que fica guardado no aparelho)
 const fbSide = x => ({ id: String(x?.team?.id || x?.id || ''), name: x?.team?.shortDisplayName || x?.team?.displayName || '?', logo: espnLogo(x?.team?.logos?.[0]?.href || x?.team?.logo || '') });
@@ -3137,7 +3145,8 @@ const RES_LABEL = { v: 'Vitória', e: 'Empate', d: 'Derrota' };
 function fbGames(y = 0) {
   const t = db.football.team; if (!t) return [];
   const m = new Map();
-  const lists = y ? [fbData(fbPastPath(t.id, y), fbParseSchedule, FB_OLD_TTL)] : [fbData(fbPastPath(t.id), fbParseSchedule), fbData(fbNextPath(t.id), fbParseSchedule, 30 * 60e3)];
+  const lists = y > fbCurSeason() ? [fbData(fbNextPath(t.id), fbParseSchedule, 30 * 60e3)]   // próxima temporada: só os jogos marcados
+    : y ? [fbData(fbPastPath(t.id, y), fbParseSchedule, FB_OLD_TTL)] : [fbData(fbPastPath(t.id, fbCurSeason()), fbParseSchedule), fbData(fbNextPath(t.id), fbParseSchedule, 30 * 60e3)];
   lists.forEach(l => (l?.games || []).forEach(g => m.set(g.id, g)));
   return [...m.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -3166,7 +3175,7 @@ function fbStatus(paths) {
 const fbFind = id => fbGames().find(x => x.id === id) || fbGames(fbSel()).find(x => x.id === id);
 function fbSeasonPicker() {
   const cur = fbCurSeason(), y = fbSel() || cur, opts = [];
-  for (let i = cur; i >= FB_FIRST_SEASON; i--) opts.push(`<option value="${i === cur ? 0 : i}" ${i === y ? 'selected' : ''}>${fbSeasonLabel(i)}${i === cur ? ' (atual)' : ''}</option>`);
+  for (let i = fbNextGames().length ? cur + 1 : cur; i >= FB_FIRST_SEASON; i--) opts.push(`<option value="${i === cur ? 0 : i}" ${i === y ? 'selected' : ''}>${fbSeasonLabel(i)}${i === cur ? ' (atual)' : i > cur ? ' (próxima)' : ''}</option>`);
   return `<div class="fb-season"><label>Temporada <select class="sort" id="fbSeason" aria-label="Temporada">${opts.join('')}</select></label>
     ${fbSel() ? `<button class="link" data-act="fb-season-now">Voltar para a atual</button>` : ''}</div>`;
 }
@@ -3205,12 +3214,12 @@ function viewFoot() {
   let body;
   if (tab === 'diary') body = fbDiary();
   else if (!t) body = `<div class="card pad empty">Escolha o seu time para ver aqui os próximos jogos, os últimos resultados e as tabelas de todas as competições que ele está jogando. <button data-act="fb-team">Escolher meu time</button><br><br>O <b>Diário de estádio</b> funciona mesmo sem escolher um time: anote ali os jogos a que você foi.</div>`;
-  else body = ({ team: fbTeamTab, tables: fbTablesTab, games: fbGamesTab })[tab]() + fbStatus(tab === 'tables' && ui.fbComp ? [...paths, fbTablePath(ui.fbComp, y)] : paths);
+  else body = ({ team: fbTeamTab, tables: fbTablesTab, games: fbGamesTab })[tab]() + fbStatus(tab === 'tables' && ui.fbComp ? [...paths, fbTablePath(ui.fbComp, y || fbCurSeason())] : paths);
   return head + `<div class="tabs">${tabs}</div>` + body;
 }
 function fbTeamTab() {
   const t = db.football.team, all = fbGames();
-  if (!all.length) return fbEmpty([fbPastPath(t.id), fbNextPath(t.id)]);
+  if (!all.length) return fbEmpty(fbSchedulePaths(t.id));
   const now = Date.now(), y = todayKey().slice(0, 4);
   const past = all.filter(g => g.state === 'post' && g.hs != null).reverse(), live = all.filter(g => g.state === 'in');
   const next = all.filter(g => g.state === 'pre' && Date.parse(g.at) > now - 3 * 3600e3);
@@ -3219,8 +3228,8 @@ function fbTeamTab() {
   year.forEach(g => { const r = gameResult(g); if (r) cnt[r]++; const h = fbMine(g) === 'home'; gp += h ? g.hs : g.as; gc += h ? g.as : g.hs; });
   const n = cnt.v + cnt.e + cnt.d, aprov = n ? Math.round((cnt.v * 3 + cnt.e) / (n * 3) * 100) : 0;
   // posição nas competições com tabela (as que ele está jogando agora)
-  const pos = fbComps(all).filter(c => c.recent).map(c => {
-    const tb = fbData(fbTablePath(c.lg), fbParseTable, 60 * 60e3), grp = tb?.groups.find(gr => gr.rows.some(r => r.id === t.id));
+  const pos = fbComps(all.filter(g => fbInSeason(g, fbCurSeason()))).filter(c => c.recent).map(c => {
+    const tb = fbData(fbTablePath(c.lg, fbCurSeason()), fbParseTable, 60 * 60e3), grp = tb?.groups.find(gr => gr.rows.some(r => r.id === t.id));
     const row = grp?.rows.find(r => r.id === t.id);
     return grp ? { c, grp, row, zone: fbZoneOf(c.lg, tb).of(row) } : null;
   }).filter(Boolean);
@@ -3320,12 +3329,15 @@ function fbTable(lg, grp, title, zone) {
   </table></div>${legend.size ? `<div class="fb-legend">${[...legend].map(([t, c]) => `<span><i class="${c}"></i>${esc(t)}</span>`).join('')}</div>` : ''}</section>`;
 }
 function fbTablesTab() {
-  const t = db.football.team, y = fbSel(), all = fbGames(y), comps = fbComps(all), picker = fbSeasonPicker();
+  const t = db.football.team, y = fbSel(), cur = fbCurSeason(), all = fbGames(y).filter(g => fbInSeason(g, y || cur)), comps = fbComps(all), picker = fbSeasonPicker();
   if (!comps.length) return picker + fbEmpty(fbSchedulePaths(t.id, y), 'as competições');
   if (!comps.some(c => c.lg === ui.fbComp)) ui.fbComp = comps[0].lg;
-  const lg = ui.fbComp, c = comps.find(x => x.lg === lg), path = fbTablePath(lg, y), tb = fbData(path, fbParseTable, y ? FB_OLD_TTL : 30 * 60e3);
+  // sempre com o ano: sem ele, a ESPN às vezes já manda a tabela da temporada seguinte
+  const lg = ui.fbComp, c = comps.find(x => x.lg === lg), path = fbTablePath(lg, y || cur), tb = fbData(path, fbParseTable, y && y < cur ? FB_OLD_TTL : 30 * 60e3);
   const chips = picker + `<div class="tabs fb-comps">${comps.map(x => `<button class="tab ${x.lg === lg ? 'on' : ''}" data-act="fb-comp" data-lg="${esc(x.lg)}">${esc(x.name)}</button>`).join('')}</div>`;
   const games = all.filter(g => g.lg === lg);
+  if (y > cur && (!tb || !tb.groups.length) && !fbBusy.has(path) && (tb || fbFail.has(path)))   // próxima temporada sem tabela publicada ainda
+    return chips + `<section class="card pad"><div class="card-h"><h3>${esc(c.name)} ${fbSeasonLabel(y)}</h3></div><p class="muted small">A tabela de ${fbSeasonLabel(y)} ainda não saiu. Estes são os jogos do ${esc(t.name)} já marcados:</p>${games.map(fbRow).join('')}</section>`;
   if (!tb) return chips + fbEmpty([path], 'a tabela');
   if (!tb.groups.length) {   // mata-mata (ex.: Copa do Brasil): mostra os confrontos do time, fase por fase
     const stages = new Map();
@@ -3342,8 +3354,12 @@ function fbTablesTab() {
     + (games.length ? `<section class="card pad"><details style="margin:0"><summary>Jogos do ${esc(t.name)} em ${esc(c.name)}${y ? ` ${fbSeasonLabel(y)}` : ''} (${games.length})</summary>${[...games].reverse().map(fbRow).join('')}</details></section>` : '');
 }
 function fbGamesTab() {
-  const t = db.football.team, y = fbSel(), all = fbGames(y), comps = fbComps(all), picker = fbSeasonPicker();
-  if (!all.length) return picker + fbEmpty(fbSchedulePaths(t.id, y));
+  const t = db.football.team, y = fbSel(), cur = fbCurSeason(), picker = fbSeasonPicker();
+  // só os jogos da temporada escolhida; os da próxima ficam nela (o seletor já mostra o ano dela)
+  const all = fbGames(y).filter(g => fbInSeason(g, y || cur)), comps = fbComps(all);
+  const later = y ? [] : fbNextGames(), future = y > cur;
+  const laterBox = later.length ? `<section class="card pad fb-later"><span>📅 Já ${later.length > 1 ? 'há' : 'tem'} ${plural(later.length, 'jogo marcado', 'jogos marcados')} para ${fbSeasonLabel(cur + 1)}.</span><button class="link" data-act="fb-season-go" data-y="${cur + 1}">Ver temporada ${fbSeasonLabel(cur + 1)}</button></section>` : '';
+  if (!all.length) return picker + (later.length ? '<section class="card pad empty">Nenhum jogo desta temporada ainda.</section>' + laterBox : fbEmpty(fbSchedulePaths(t.id, y)));
   if (ui.fbFilter && !comps.some(c => c.lg === ui.fbFilter)) ui.fbFilter = '';
   const list = all.filter(g => !ui.fbFilter || g.lg === ui.fbFilter), now = Date.now();
   const live = list.filter(g => g.state === 'in'), next = list.filter(g => g.state === 'pre' && Date.parse(g.at) > now - 3 * 3600e3), past = list.filter(g => g.state === 'post').reverse();
@@ -3351,8 +3367,9 @@ function fbGamesTab() {
   const chips = picker + `<div class="tabs fb-comps"><button class="tab ${!ui.fbFilter ? 'on' : ''}" data-act="fb-filter" data-lg="">Todas<em>${all.length}</em></button>${comps.map(c => `<button class="tab ${c.lg === ui.fbFilter ? 'on' : ''}" data-act="fb-filter" data-lg="${esc(c.lg)}">${esc(c.name)}<em>${c.n}</em></button>`).join('')}</div>`;
   return chips
     + (live.length ? `<section class="card pad"><div class="card-h"><h3>🔴 Ao vivo</h3></div>${live.map(fbRow).join('')}</section>` : '')
-    + (y ? '' : `<section class="card pad"><div class="card-h"><h3>Próximos jogos</h3></div>${next.length ? next.map(fbRow).join('') : '<div class="empty">Nenhum jogo marcado por enquanto.</div>'}</section>`)
-    + `<section class="card pad"><div class="card-h"><h3>Resultados${y ? ' de ' + fbSeasonLabel(y) : ''}</h3>${went ? `<span class="tag ok">🏟️ você foi em ${plural(went, 'jogo', 'jogos')}</span>` : ''}</div>${past.length ? past.map(fbRow).join('') : '<div class="empty">Nenhum jogo ainda nesta temporada.</div>'}</section>`;
+    + (y && !future ? '' : `<section class="card pad"><div class="card-h"><h3>${future ? `Jogos marcados para ${fbSeasonLabel(y)}` : 'Próximos jogos'}</h3></div>${next.length ? next.map(fbRow).join('') : `<div class="empty">${later.length ? 'Nenhum jogo restante nesta temporada.' : 'Nenhum jogo marcado por enquanto.'}</div>`}</section>`)
+    + (laterBox && !ui.fbFilter ? laterBox : '')
+    + (future && !past.length ? '' : `<section class="card pad"><div class="card-h"><h3>Resultados de ${fbSeasonLabel(y || cur)}</h3>${went ? `<span class="tag ok">🏟️ você foi em ${plural(went, 'jogo', 'jogos')}</span>` : ''}</div>${past.length ? past.map(fbRow).join('') : '<div class="empty">Nenhum jogo ainda nesta temporada.</div>'}</section>`);
 }
 
 /* ----- diário de estádio ----- */
@@ -5334,6 +5351,7 @@ document.addEventListener('click', async e => {
     }
     case 'fb-went': { const g = fbFind(id); if (g) openGame(null, gamePreset(g)); break; }
     case 'fb-season-now': ui.fbSeason = 0; ui.fbComp = ''; ui.fbFilter = ''; render(); break;
+    case 'fb-season-go': ui.fbSeason = +el.dataset.y; ui.fbComp = ''; ui.fbFilter = ''; render(); scrollTo(0, 0); break;
     case 'new-game': closeDrawer(); openGame(null); break;
     case 'open-game': hideResults(); openGame(id); break;
     case 'gm-star': { const n = +el.dataset.n; gmCtx.rating = gmCtx.rating === n ? 0 : n; renderGmStars(); break; }
